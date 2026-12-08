@@ -1,0 +1,89 @@
+# Cau hinh du an: Phan tich hanh vi mua sam va xu huong mua lai tren Instacart
+# Moi duong dan, nguong, danh sach cot va quy tac chuan hoa deu nam o day.
+seed: 42
+nhom: "05"
+thanh_vien: ["23110037", "23110185", "23110152", "23110179"]
+cau_hoi: "Lịch sử hoạt động mua sắm ảnh hưởng tới doanh nghiệp thế nào trong việc dự báo sản lượng sản xuất, phân phối và tối ưu hàng tồn kho?"
+
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+  tom_tat: ket_qua/tom_tat.json
+  nhat_ky: ket_qua/nhat_ky.log
+
+nguon:
+  don_hang: orders.csv
+  chi_tiet_don_truoc: order_products__prior.csv
+  chi_tiet_don_train: order_products__train.csv
+  san_pham: products.csv
+  ke_hang: aisles.csv
+  nganh_hang: departments.csv
+
+# Chi lay cac don thuoc nhung tap nay (tap "test" khong co chi tiet san pham)
+tap_su_dung: [prior, train]
+
+# Lay mau theo khach hang de du lieu vua bo nho (prior co ~32 trieu dong).
+# null = dung toan bo du lieu.
+lay_mau:
+  ti_le_khach_hang: 0.1
+
+tep_trung_gian:
+  da_nap: da_nap.csv
+  thong_ke: thong_ke_lam_sach.json
+  ket_qua: ket_qua_phan_tich.json
+tep_sach: instacart_sach.csv
+
+cot:
+  ma_don: order_id
+  ma_khach: user_id
+  tap_du_lieu: eval_set
+  thu_tu_don: order_number
+  thu_trong_tuan: order_dow
+  gio_dat: order_hour_of_day
+  so_ngay_tu_lan_truoc: days_since_prior_order
+  ma_san_pham: product_id
+  thu_tu_vao_gio: add_to_cart_order
+  mua_lai: reordered
+  ten_san_pham: product_name
+  ma_ke_hang: aisle_id
+  ke_hang: aisle
+  ma_nganh_hang: department_id
+  nganh_hang: department
+
+# ---------- Lam sach ----------
+lam_sach:
+  # Thieu o cac cot nay thi bo dong
+  cot_bat_buoc: [ma_don, ma_khach, ma_san_pham, nganh_hang, mua_lai]
+  # Thieu o day la HOP LE (don dau tien cua khach khong co lan truoc), khong bo
+  cho_phep_thieu: [so_ngay_tu_lan_truoc]
+  bo_trung_lap_theo: [ma_don, ma_san_pham]
+  mien_gia_tri:
+    thu_trong_tuan: [0, 6]
+    gio_dat: [0, 23]
+    so_ngay_tu_lan_truoc: [0, 30]
+    mua_lai: [0, 1]
+
+# ---------- Phan tich ----------
+# Moi muc sinh mot bang csv trong ket_qua/bang; "nhom" dung khoa logic o muc cot.
+bang_tong_hop:
+  - tep: b1_tong_hop_theo_nganh_hang.csv
+    nhom: [nganh_hang]
+  - tep: b2_tong_hop_nganh_hang_theo_ke_hang.csv
+    nhom: [nganh_hang, ke_hang]
+  - tep: b3_tong_hop_theo_ngay_va_gio.csv
+    nhom: [thu_trong_tuan, gio_dat]
+
+phan_tich:
+  top_n: 10                      # so nganh hang / san pham dung dau dua vao ket qua
+  so_luot_mua_toi_thieu: 100     # bo san pham qua it luot mua khi xep hang ti le mua lai
+
+# ---------- Bieu do ----------
+bieu_do:
+  dinh_dang: png
+  dpi: 150
+  kich_thuoc: [10, 6]
+  ten_thu: [Chu nhat, Thu hai, Thu ba, Thu tu, Thu nam, Thu sau, Thu bay]
