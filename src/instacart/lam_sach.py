@@ -7,22 +7,15 @@ import logging
 import re
 
 import pandas as pd
-from pandas.api import types as kieu
+
+from .lop_co_so import (
+    CotToanThieuError,
+    DuLieuRongError,
+    ThieuCotError,
+)
 
 
 NHAT_KY = logging.getLogger("instacart.lam_sach")
-
-
-class ThieuCotError(ValueError):
-    """Loi khi bang du lieu thieu cot bat buoc."""
-
-
-class DuLieuRongError(ValueError):
-    """Loi khi bang du lieu khong co dong."""
-
-
-class CotToanThieuError(ValueError):
-    """Loi khi cot bat buoc chi co gia tri thieu."""
 
 
 class LamSach:
@@ -57,6 +50,9 @@ class LamSach:
         "eval_set",
     ]
 
+    # Cac cot nay bat buoc phai co gia tri nguyen.
+    COT_SO_NGUYEN = COT_SO.copy()
+
     MIEN_GIA_TRI = {
         "order_dow": (0, 6),
         "order_hour_of_day": (0, 23),
@@ -71,33 +67,40 @@ class LamSach:
 
         self._kiem_tra(df)
 
-        vao = len(df)
-        NHAT_KY.info("Bat dau lam sach: %d dong vao", vao)
+        so_dong_dau = len(df)
+
+        NHAT_KY.info(
+            "Bat dau lam sach: %d dong vao",
+            so_dong_dau,
+        )
 
         bang = df.copy(deep=True)
 
+        # Chuan hoa cac cot danh muc.
         bang = self._chuan_hoa_chu(bang)
+
+        # Ep kieu va loai dong co gia tri loi.
         bang = self._ep_kieu(bang)
 
-        # Loai dong thieu gia tri tai cac cot bat buoc.
+        # Loai cac dong thieu gia tri tai cot bat buoc.
         bang = self._loai(
             bang,
             bang.dropna(subset=self.COT_BAT_BUOC),
             "thieu gia tri tai cot bat buoc",
         )
 
+        # Loai cac dong co gia tri ngoai mien hop le.
+        bang = self._loai_khong_hop_le(bang)
+
         # Loai ban ghi trung theo ma don va ma san pham.
         bang = self._bo_trung(bang)
-
-        # Loai cac gia tri nam ngoai mien hop le.
-        bang = self._loai_khong_hop_le(bang)
 
         bang = bang.reset_index(drop=True)
 
         NHAT_KY.info(
             "Ket thuc lam sach: %d dong ra, %d dong bi loai",
             len(bang),
-            vao - len(bang),
+            so_dong_dau - len(bang),
         )
 
         return bang
@@ -117,7 +120,8 @@ class LamSach:
             )
 
         thieu = [
-            cot for cot in cls.COT_BAT_BUOC
+            cot
+            for cot in cls.COT_BAT_BUOC
             if cot not in df.columns
         ]
 
@@ -127,7 +131,8 @@ class LamSach:
             )
 
         cot_toan_thieu = [
-            cot for cot in cls.COT_BAT_BUOC
+            cot
+            for cot in cls.COT_BAT_BUOC
             if df[cot].isna().all()
         ]
 
@@ -141,7 +146,7 @@ class LamSach:
         self,
         bang: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Chuan hoa khoang trang va chu viet trong danh muc."""
+        """Chuan hoa khoang trang va chu trong cac cot danh muc."""
 
         for cot in self.COT_DANH_MUC:
             if cot not in bang.columns:
@@ -156,14 +161,16 @@ class LamSach:
             )
 
         for cot in ["aisle", "department", "eval_set"]:
-            if cot in bang.columns:
-                bang[cot] = bang[cot].map(
-                    lambda gia_tri: (
-                        gia_tri.casefold()
-                        if isinstance(gia_tri, str)
-                        else gia_tri
-                    )
+            if cot not in bang.columns:
+                continue
+
+            bang[cot] = bang[cot].map(
+                lambda gia_tri: (
+                    gia_tri.casefold()
+                    if isinstance(gia_tri, str)
+                    else gia_tri
                 )
+            )
 
         return bang
 
@@ -171,14 +178,92 @@ class LamSach:
         self,
         bang: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Ep cac cot so ve dang so."""
+        """Ep kieu so va loai dong co gia tri khong hop le."""
+
+        hop_le = pd.Series(
+            True,
+            index=bang.index,
+        )
+
+        cac_cot_so = {}
 
         for cot in self.COT_SO:
-            if cot in bang.columns:
-                bang[cot] = pd.to_numeric(
-                    bang[cot],
-                    errors="coerce",
+            if cot not in bang.columns:
+                continue
+
+            gia_tri_goc = bang[cot]
+
+            so = pd.to_numeric(
+                gia_tri_goc,
+                errors="coerce",
+            )
+
+            # Phat hien gia tri khong chuyen duoc sang so.
+            khong_chuyen_duoc = (
+                gia_tri_goc.notna() & so.isna()
+            )
+
+            if khong_chuyen_duoc.any():
+                NHAT_KY.info(
+                    "Cot '%s': loai %d gia tri khong chuyen duoc",
+                    cot,
+                    int(khong_chuyen_duoc.sum()),
                 )
+
+            hop_le &= ~khong_chuyen_duoc
+
+            # Cac cot trong bo du lieu nay deu yeu cau so nguyen.
+            co_thap_phan = (
+                so.notna()
+                & (so % 1 != 0)
+            )
+
+            if co_thap_phan.any():
+                NHAT_KY.info(
+                    "Cot '%s': loai %d gia tri khong phai so nguyen",
+                    cot,
+                    int(co_thap_phan.sum()),
+                )
+
+            hop_le &= ~co_thap_phan
+
+            # Luu gia tri so de ep kieu sau khi loc dong loi.
+            cac_cot_so[cot] = so
+
+        # Loai dong co gia tri khong chuyen duoc
+        # hoac khong phai so nguyen.
+        bang = self._loai(
+            bang,
+            bang.loc[hop_le].copy(),
+            "gia tri so khong chuyen duoc hoac khong phai so nguyen",
+        )
+
+        # Gan lai cac cot so sau khi da loai dong loi.
+        for cot, so in cac_cot_so.items():
+            bang[cot] = so.loc[bang.index]
+
+        # Cot ngay dat hang: gia tri thieu duoc thay bang 0.
+        if "days_since_prior_order" in bang.columns:
+            bang["days_since_prior_order"] = (
+                bang["days_since_prior_order"]
+                .fillna(0)
+                .astype("int64")
+            )
+
+        # Cac cot so nguyen con lai.
+        for cot in self.COT_SO_NGUYEN:
+            if cot not in bang.columns:
+                continue
+
+            if cot == "days_since_prior_order":
+                continue
+
+            # Cac cot bat buoc khong duoc thieu du lieu
+            # da duoc kiem tra o buoc tiep theo.
+            if bang[cot].isna().any():
+                bang[cot] = bang[cot].astype("Int64")
+            else:
+                bang[cot] = bang[cot].astype("int64")
 
         return bang
 
@@ -188,17 +273,19 @@ class LamSach:
     ) -> pd.DataFrame:
         """Loai ban ghi trung theo order_id va product_id."""
 
-        truoc = len(bang)
+        so_dong_truoc = len(bang)
 
         bang = bang.drop_duplicates(
             subset=["order_id", "product_id"],
             keep="first",
         )
 
-        if len(bang) < truoc:
+        so_dong_loai = so_dong_truoc - len(bang)
+
+        if so_dong_loai > 0:
             NHAT_KY.info(
                 "Loai %d dong trung lap",
-                truoc - len(bang),
+                so_dong_loai,
             )
 
         return bang
@@ -215,6 +302,7 @@ class LamSach:
         )
 
         for cot, (min_value, max_value) in self.MIEN_GIA_TRI.items():
+
             if cot not in bang.columns:
                 continue
 
@@ -225,10 +313,6 @@ class LamSach:
 
             if max_value is not None:
                 hop_le &= bang[cot] <= max_value
-
-            # Cho phep thieu days_since_prior_order.
-            if cot == "days_since_prior_order":
-                hop_le |= bang[cot].isna()
 
             dieu_kien &= hop_le
 
@@ -246,12 +330,12 @@ class LamSach:
     ) -> pd.DataFrame:
         """Ghi nhat ky so dong bi loai."""
 
-        so_loai = len(truoc) - len(sau)
+        so_dong_loai = len(truoc) - len(sau)
 
-        if so_loai > 0:
+        if so_dong_loai > 0:
             NHAT_KY.info(
                 "Loai %d dong: %s",
-                so_loai,
+                so_dong_loai,
                 ly_do,
             )
 
@@ -273,13 +357,15 @@ class ThongKeLamSach:
         """Thong ke cac loi du lieu da duoc xu ly."""
 
         for bang in (truoc, sau):
+
             if not isinstance(bang, pd.DataFrame):
                 raise TypeError(
                     "Du lieu thong ke phai la pandas DataFrame."
                 )
 
             thieu = [
-                cot for cot in self.COT_BAT_BUOC
+                cot
+                for cot in self.COT_BAT_BUOC
                 if cot not in bang.columns
             ]
 
@@ -293,19 +379,23 @@ class ThongKeLamSach:
                 0,
                 self._thieu(truoc) - self._thieu(sau),
             ),
+
             "ban_ghi_trung": max(
                 0,
                 self._trung(truoc) - self._trung(sau),
             ),
+
             "kieu_sai": max(
                 0,
                 self._kieu_sai(truoc) - self._kieu_sai(sau),
             ),
+
             "danh_muc_chuan_hoa": max(
                 0,
                 self._danh_muc_chua_chuan(truoc)
                 - self._danh_muc_chua_chuan(sau),
             ),
+
             "gia_tri_ngoai_mien": max(
                 0,
                 self._ngoai_mien(truoc)
@@ -313,7 +403,10 @@ class ThongKeLamSach:
             ),
         }
 
-    def _thieu(self, bang: pd.DataFrame) -> int:
+    def _thieu(
+        self,
+        bang: pd.DataFrame,
+    ) -> int:
         """Dem so o thieu trong cac cot bat buoc."""
 
         return int(
@@ -321,8 +414,10 @@ class ThongKeLamSach:
         )
 
     @staticmethod
-    def _trung(bang: pd.DataFrame) -> int:
-        """Dem so ban ghi trung theo cap ma don va ma san pham."""
+    def _trung(
+        bang: pd.DataFrame,
+    ) -> int:
+        """Dem so ban ghi trung theo ma don va ma san pham."""
 
         return int(
             bang.duplicated(
@@ -331,22 +426,38 @@ class ThongKeLamSach:
             ).sum()
         )
 
-    def _kieu_sai(self, bang: pd.DataFrame) -> int:
-        """Dem cac o co gia tri khong ep duoc sang kieu so."""
+    def _kieu_sai(
+        self,
+        bang: pd.DataFrame,
+    ) -> int:
+        """Dem gia tri khong chuyen duoc hoac khong phai so nguyen."""
 
         tong = 0
 
         for cot in self.COT_SO:
+
             if cot not in bang.columns:
                 continue
 
+            gia_tri_goc = bang[cot]
+
             so = pd.to_numeric(
-                bang[cot],
+                gia_tri_goc,
                 errors="coerce",
             )
 
+            khong_chuyen_duoc = (
+                gia_tri_goc.notna() & so.isna()
+            )
+
+            co_thap_phan = (
+                so.notna()
+                & (so % 1 != 0)
+            )
+
             tong += int(
-                (bang[cot].notna() & so.isna()).sum()
+                khong_chuyen_duoc.sum()
+                + co_thap_phan.sum()
             )
 
         return tong
@@ -355,11 +466,12 @@ class ThongKeLamSach:
         self,
         bang: pd.DataFrame,
     ) -> int:
-        """Dem cac gia tri danh muc chua duoc chuan hoa."""
+        """Dem cac o danh muc chua duoc chuan hoa."""
 
         tong = 0
 
         for cot in self.COT_DANH_MUC:
+
             if cot not in bang.columns:
                 continue
 
@@ -367,42 +479,70 @@ class ThongKeLamSach:
 
             chuan = gia_tri.map(
                 lambda x: (
-                    re.sub(r"\s+", " ", x).strip().casefold()
+                    re.sub(r"\s+", " ", x).strip()
                     if isinstance(x, str)
                     else x
                 )
             )
 
-            tong += int((gia_tri != chuan).sum())
+            if cot in ["aisle", "department", "eval_set"]:
+                chuan = chuan.map(
+                    lambda x: (
+                        x.casefold()
+                        if isinstance(x, str)
+                        else x
+                    )
+                )
+
+            tong += int(
+                (gia_tri != chuan).sum()
+            )
 
         return tong
 
-    def _ngoai_mien(self, bang: pd.DataFrame) -> int:
+    def _ngoai_mien(
+        self,
+        bang: pd.DataFrame,
+    ) -> int:
         """Dem so o co gia tri nam ngoai mien hop le."""
 
         tong = 0
 
         for cot, (min_value, max_value) in LamSach.MIEN_GIA_TRI.items():
+
             if cot not in bang.columns:
                 continue
 
-            khong_hop_le = bang[cot].notna()
+            so = pd.to_numeric(
+                bang[cot],
+                errors="coerce",
+            )
+
+            khong_hop_le = pd.Series(
+                False,
+                index=bang.index,
+            )
 
             if min_value is not None:
-                khong_hop_le &= bang[cot] < min_value
+                khong_hop_le |= (
+                    so.notna() & (so < min_value)
+                )
 
             if max_value is not None:
                 khong_hop_le |= (
-                    bang[cot].notna()
-                    & (bang[cot] > max_value)
+                    so.notna() & (so > max_value)
                 )
 
-            tong += int(khong_hop_le.sum())
+            tong += int(
+                khong_hop_le.sum()
+            )
 
         return tong
 
 
-def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
+def lam_sach(
+    df: pd.DataFrame,
+) -> pd.DataFrame:
     """Ham lam sach du lieu Instacart."""
 
     return LamSach().lam_sach(df)
