@@ -152,7 +152,7 @@ Kết quả trích từ `ket_qua/tom_tat.json` (mẫu 5% khách hàng, `seed = 4
 - **Tệp đầu ra:** 4 biểu đồ (`h1_nhu_cau_theo_gio.png`, `h2_ty_le_mua_lai_theo_nganh.png`, `h3_bien_dong_theo_thu.png`, `h4_chu_ky_mua_lai.png`) và 3 bảng CSV (`b1_tong_hop_theo_nganh_hang.csv`, `b2_tong_hop_nganh_hang_theo_ke_hang.csv`, `b3_tong_hop_theo_ngay_va_gio.csv`).
 - **Kiểm thử tự động:** `pytest -q` đạt **47/47** hàm kiểm thử trong 12,56 giây.
 
-## Moi truong
+## Môi trường
 
 - **Hệ điều hành đã chạy thử:** Windows (PowerShell trong Visual Studio Code).
 - **Phiên bản Python:** `3.14.3`.
