@@ -1,0 +1,28 @@
+2026-12-18 10:42:04 | INFO | instacart.chay | Khoi dong chay.py: giai_doan=tat-ca, cau_hinh=cau_hinh.yaml, seed=42
+2026-12-18 10:42:04 | INFO | instacart.chay | Bat dau giai doan nap luc 2026-12-18T10:42:04
+2026-12-18 10:42:04 | INFO | instacart.nap | Doc orders (orders.csv): 3421083 dong, 7 cot
+2026-12-18 10:42:09 | INFO | instacart.nap | Doc order_products (order_products__prior.csv): 32434489 dong, 4 cot
+2026-12-18 10:42:09 | INFO | instacart.nap | Doc products (products.csv): 49688 dong, 4 cot
+2026-12-18 10:42:09 | INFO | instacart.nap | Doc aisles (aisles.csv): 134 dong, 2 cot
+2026-12-18 10:42:09 | INFO | instacart.nap | Doc departments (departments.csv): 21 dong, 2 cot
+2026-12-18 10:42:28 | INFO | instacart.nap | Ghep theo order_id (one_to_many): 32640698 dong
+2026-12-18 10:42:37 | INFO | instacart.nap | Ghep theo product_id (many_to_one): 32640698 dong
+2026-12-18 10:42:41 | INFO | instacart.nap | Ghep theo aisle_id (many_to_one): 32640698 dong
+2026-12-18 10:42:46 | INFO | instacart.nap | Ghep theo department_id (many_to_one): 32640698 dong
+2026-12-18 10:42:46 | INFO | instacart.nap | Hoan tat nap du lieu: 32640698 dong, 15 cot
+2026-12-18 10:43:27 | INFO | instacart.chay | Loc tap_su_dung=['prior', 'train']: 32640698 -> 32565698 dong (loai 75000 dong khong thuoc tap su dung)
+2026-12-18 10:43:35 | INFO | instacart.chay | Lay mau khach hang (ti_le=0.05, seed=42): 10310/206209 khach, 32565698 -> 1599387 dong
+2026-12-18 10:43:55 | INFO | instacart.chay | Ket thuc nap: 32640698 dong vao, 1599387 dong ra, 31041311 dong bi loai; ghi data/interim/da_nap.csv
+2026-12-18 10:43:55 | INFO | instacart.chay | Bat dau giai doan lam-sach luc 2026-12-18T10:43:55
+2026-12-18 10:43:55 | INFO | instacart.lam_sach | Bat dau lam sach: 1599387 dong vao
+2026-12-18 10:44:14 | INFO | instacart.lam_sach | Loai 6604 dong: thieu ma don hang hoac ma san pham
+2026-12-18 10:44:14 | INFO | instacart.lam_sach | Ket thuc lam sach: 1592783 dong ra, 6604 dong bi loai
+2026-12-18 10:44:57 | INFO | instacart.chay | Ket thuc lam-sach: 1599387 dong vao, 1592783 dong ra, 6604 dong bi loai; thong_ke={'gia_tri_thieu': 6604, 'ban_ghi_trung': 0, 'kieu_sai': 0, 'danh_muc_chuan_hoa': 0}
+2026-12-18 10:44:57 | INFO | instacart.chay | Bat dau giai doan phan-tich luc 2026-12-18T10:44:57
+2026-12-18 10:44:57 | INFO | instacart.chay | Xuat bang ket_qua/bang/b1_tong_hop_theo_nganh_hang.csv: 21 dong
+2026-12-18 10:44:58 | INFO | instacart.chay | Xuat bang ket_qua/bang/b2_tong_hop_nganh_hang_theo_ke_hang.csv: 134 dong
+2026-12-18 10:44:59 | INFO | instacart.chay | Xuat bang ket_qua/bang/b3_tong_hop_theo_ngay_va_gio.csv: 168 dong
+2026-12-18 10:45:00 | INFO | instacart.chay | Ket thuc phan-tich: 1592783 dong vao, 3 bang xuat ra, 16 chi so ket_qua
+2026-12-18 10:45:00 | INFO | instacart.chay | Bat dau giai doan bieu-do luc 2026-12-18T10:45:00
+2026-12-18 10:45:04 | INFO | instacart.chay | Ket thuc bieu-do: 1592783 dong vao, 4 hinh xuat ra; ghi ket_qua/tom_tat.json
+2026-12-18 10:45:04 | INFO | instacart.chay | Hoan tat thanh cong sau 180.91 giay
