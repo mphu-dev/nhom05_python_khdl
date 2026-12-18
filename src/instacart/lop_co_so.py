@@ -1,7 +1,5 @@
-"""Lop truu tuong va cac lop dung chung: ngoai le, kiem tra bang, chuan hoa ten, nguon du lieu."""
+"""Lop truu tuong va cac lop dung chung: ngoai le, kiem tra bang, nguon du lieu."""
 
-import re
-import unicodedata
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -25,11 +23,15 @@ class ThieuCotError(LoiDuAn):
 
 
 class DuLieuRongError(LoiDuAn):
-    """Bang khong co dong nao de xu ly."""
+    """Bang khong co dong nao de xu ly, hoac khong nhom nao du dieu kien."""
 
 
 class CotToanThieuError(LoiDuAn):
     """Mot cot bat buoc chi gom gia tri thieu."""
+
+
+class MienGiaTriError(LoiDuAn):
+    """Mot cot co gia tri nam ngoai mien cho phep (vi du gio ngoai 0-23)."""
 
 
 class KiemTraBang:
@@ -37,38 +39,14 @@ class KiemTraBang:
 
     @staticmethod
     def yeu_cau_cot(df: pd.DataFrame, cot: list[str]) -> None:
-        """Bao dam bang co du cac cot bat buoc.
-
-        Tham so:
-            df: bang can kiem tra.
-            cot: danh sach ten cot bat buoc.
-
-        Tra ve:
-            Khong co.
-
-        Ngoai le:
-            ThieuCotError: khi co it nhat mot cot khong nam trong df.
-        """
+        """Bao dam bang co du cac cot bat buoc."""
         thieu = [c for c in cot if c not in df.columns]
         if thieu:
             raise ThieuCotError(f"Bang thieu cot bat buoc: {', '.join(thieu)}")
 
     @classmethod
     def yeu_cau_du_lieu(cls, df: pd.DataFrame, cot: list[str]) -> None:
-        """Bao dam bang co cot, co dong, va khong cot nao toan gia tri thieu.
-
-        Tham so:
-            df: bang can kiem tra.
-            cot: danh sach ten cot bat buoc.
-
-        Tra ve:
-            Khong co.
-
-        Ngoai le:
-            ThieuCotError: khi thieu cot bat buoc.
-            DuLieuRongError: khi bang khong co dong nao.
-            CotToanThieuError: khi mot cot bat buoc toan gia tri thieu.
-        """
+        """Bao dam bang co cot, co dong, va khong cot nao toan gia tri thieu."""
         cls.yeu_cau_cot(df, cot)
         if len(df) == 0:
             raise DuLieuRongError("Bang khong co dong nao")
@@ -76,51 +54,20 @@ class KiemTraBang:
             if df[ten].isna().all():
                 raise CotToanThieuError(f"Cot '{ten}' toan gia tri thieu")
 
-
-class ChuanHoaTen:
-    """Dua ten don vi hanh chinh ve mot khoa so sanh duoc."""
-
     @staticmethod
-    def tao_khoa(ten: object) -> str:
-        """Tao khoa so sanh tu ten viet tu do ('Q.1', 'quan 1', 'Quan 1' cung khoa).
-
-        Tham so:
-            ten: ten goc, co the thieu hoac khong phai chuoi.
-
-        Tra ve:
-            Khoa chu thuong khong dau; chuoi rong neu ten bi thieu.
-
-        Ngoai le:
-            Khong co.
-        """
-        if pd.isna(ten):
-            return ""
-        van_ban = str(ten).replace("\u0111", "d").replace("\u0110", "D")
-        van_ban = unicodedata.normalize("NFKD", van_ban)
-        van_ban = "".join(c for c in van_ban if not unicodedata.combining(c)).lower()
-        van_ban = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", van_ban)).strip()
-        so_quan = re.fullmatch(r"(?:quan|q)\s*(\d+)", van_ban)
-        if so_quan:
-            return f"quan {so_quan.group(1)}"
-        return re.sub(r"^(?:quan|q|huyen|h|tp|thanh pho)\s+", "", van_ban)
+    def yeu_cau_mien(df: pd.DataFrame, cot: str, thap: float, cao: float) -> None:
+        """Bao dam moi gia tri co mat cua mot cot nam trong khoang [thap, cao]."""
+        gia_tri = df[cot].dropna()
+        ngoai = int(((gia_tri < thap) | (gia_tri > cao)).sum())
+        if ngoai:
+            raise MienGiaTriError(
+                f"Cot '{cot}' co {ngoai} gia tri ngoai mien [{thap}, {cao}]")
 
 
 class NguonDuLieu(ABC):
     """Giao dien chung cua moi nguon du lieu: biet doc minh thanh mot bang."""
 
     def __init__(self, ten: str, duong_dan: Path) -> None:
-        """Tao nguon du lieu.
-
-        Tham so:
-            ten: ten goi de ghi nhat ky.
-            duong_dan: tep chua du lieu.
-
-        Tra ve:
-            Khong co.
-
-        Ngoai le:
-            Khong co.
-        """
         self._ten = ten
         self._duong_dan = Path(duong_dan)
 
@@ -135,33 +82,13 @@ class NguonDuLieu(ABC):
         return self._duong_dan
 
     def kiem_tra_ton_tai(self) -> None:
-        """Bao dam tep cua nguon ton tai.
-
-        Tham so:
-            Khong co.
-
-        Tra ve:
-            Khong co.
-
-        Ngoai le:
-            ThieuTepError: khi tep khong ton tai.
-        """
+        """Bao dam tep cua nguon ton tai."""
         if not self._duong_dan.is_file():
             raise ThieuTepError(f"Khong tim thay tep: {self._duong_dan}")
 
     @abstractmethod
     def doc(self) -> pd.DataFrame:
-        """Doc toan bo nguon thanh mot bang.
-
-        Tham so:
-            Khong co.
-
-        Tra ve:
-            Bang du lieu goc, chua lam sach.
-
-        Ngoai le:
-            ThieuTepError: khi tep khong ton tai.
-        """
+        """Doc toan bo nguon thanh mot bang."""
 
     def __repr__(self) -> str:
         """Chuoi mo ta ngan gon dung cho nhat ky."""
