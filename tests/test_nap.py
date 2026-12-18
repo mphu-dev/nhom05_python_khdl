@@ -1,4 +1,3 @@
-
 """Kiem thu nap_du_lieu Instacart."""
 
 from pathlib import Path
