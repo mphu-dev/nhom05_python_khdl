@@ -1,0 +1,9 @@
+product_id,product_name,aisle_id,department_id
+101,Banana,24,4
+102,Bag of Organic Bananas,24,4
+103,Organic Whole Milk,84,16
+104,Greek Yogurt,120,16
+105,Potato Chips,107,19
+106,Unknown Item,100,21
+107,Organic Spinach,83,4
+108,Frozen Pizza,129,1

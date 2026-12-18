@@ -1,0 +1,10 @@
+order_id,user_id,eval_set,order_number,order_dow,order_hour_of_day,days_since_prior_order
+1,1,prior,1,2,8,
+2,1,prior,2,3,7,15.0
+3,1,prior,3,3,12,21.0
+4,2,prior,1,4,7,
+5,2,prior,2,1,9,9.0
+6,2,prior,3,6,10,abc
+7,3,prior,1,0,25,
+8,3,train,2,5,14,10.0
+9,3,test,3,5,15,5.0
