@@ -1,4 +1,5 @@
-"""Nap va ket hop du lieu Instacart, chi su dung cac don hang prior."""
+"""Lop va ham nap du lieu Instacart:
+moi tep CSV mot nguon, BoNap doc va hop nhat cac nguon."""
 
 from __future__ import annotations
 
