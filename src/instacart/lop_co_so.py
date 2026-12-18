@@ -1,7 +1,5 @@
 """Lop truu tuong va cac lop dung chung: ngoai le, kiem tra bang, chuan hoa ten, nguon du lieu."""
 
-from __future__ import annotations
-
 import re
 import unicodedata
 from abc import ABC, abstractmethod
