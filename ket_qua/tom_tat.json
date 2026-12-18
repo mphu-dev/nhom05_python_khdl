@@ -1,0 +1,77 @@
+{
+  "nhom": "05",
+  "thanh_vien": [
+    "23110037",
+    "23110185",
+    "23110152",
+    "23110179"
+  ],
+  "cau_hoi": "Lịch sử hoạt động mua sắm ảnh hưởng tới doanh nghiệp thế nào trong việc dự báo sản lượng sản xuất, phân phối và tối ưu hàng tồn kho?",
+  "nguon_du_lieu": [
+    {
+      "ten": "don_hang",
+      "loai": "csv",
+      "duong_dan": "data/raw/orders.csv"
+    },
+    {
+      "ten": "chi_tiet_don_truoc",
+      "loai": "csv",
+      "duong_dan": "data/raw/order_products__prior.csv"
+    },
+    {
+      "ten": "san_pham",
+      "loai": "csv",
+      "duong_dan": "data/raw/products.csv"
+    },
+    {
+      "ten": "ke_hang",
+      "loai": "csv",
+      "duong_dan": "data/raw/aisles.csv"
+    },
+    {
+      "ten": "nganh_hang",
+      "loai": "csv",
+      "duong_dan": "data/raw/departments.csv"
+    }
+  ],
+  "so_dong_tho": 1599387,
+  "so_dong_sach": 1592783,
+  "thong_ke_lam_sach": {
+    "gia_tri_thieu": 6604,
+    "ban_ghi_trung": 0,
+    "kieu_sai": 0,
+    "danh_muc_chuan_hoa": 0
+  },
+  "ket_qua": {
+    "so_dong": 1592783,
+    "so_don": 157899,
+    "ngay_cao_diem": 0,
+    "gio_cao_diem": 14,
+    "so_dong_khung_cao_diem": 28623,
+    "ty_so_dinh_tren_trung_binh": 3.02,
+    "nhom_bien_dong_nhat": "meat seafood",
+    "he_so_bien_thien_cao_nhat": 0.2481,
+    "nhom_on_dinh_nhat": "alcohol",
+    "he_so_bien_thien_thap_nhat": 0.1008,
+    "nhom_mua_lai_cao_nhat": "dairy eggs",
+    "ty_le_mua_lai_cao_nhat": 0.6665,
+    "nhom_mua_lai_thap_nhat": "personal care",
+    "ty_le_mua_lai_thap_nhat": 0.3253,
+    "ty_le_mua_lai_chung": 0.5868,
+    "so_nhom_xep_hang": 21
+  },
+  "hinh": [
+    "ket_qua/hinh/h1_nhu_cau_theo_gio.png",
+    "ket_qua/hinh/h2_ty_le_mua_lai_theo_nganh.png",
+    "ket_qua/hinh/h3_bien_dong_theo_thu.png",
+    "ket_qua/hinh/h4_chu_ky_mua_lai.png"
+  ],
+  "bang": [
+    "ket_qua/bang/b1_tong_hop_theo_nganh_hang.csv",
+    "ket_qua/bang/b2_tong_hop_nganh_hang_theo_ke_hang.csv",
+    "ket_qua/bang/b3_tong_hop_theo_ngay_va_gio.csv"
+  ],
+  "phien_ban_python": "3.14.3",
+  "thoi_gian_chay_giay": 180.91,
+  "seed": 42
+}
