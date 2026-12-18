@@ -1,7 +1,5 @@
 """Lop va ham tong hop nhu cau mua sam, tra loi cau hoi phan tich va lap tep tom tat."""
 
-from __future__ import annotations
-
 import json
 import logging
 from datetime import datetime
