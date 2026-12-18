@@ -1,5 +1,4 @@
-"""Lop va ham nap du lieu Instacart:
-moi tep CSV mot nguon, BoNap doc va hop nhat cac nguon."""
+"""Nap va ket hop du lieu Instacart, chi su dung cac don hang prior."""
 
 from __future__ import annotations
 
@@ -12,55 +11,62 @@ import pandas as pd
 NHAT_KY = logging.getLogger("instacart.nap")
 
 
+# Ten cac tep du lieu can su dung.
+TEN_TEP = {
+    "orders": "orders.csv",
+    "san_pham_trong_don": "order_products__prior.csv",
+    "san_pham": "products.csv",
+    "loi_di": "aisles.csv",
+    "phong_ban": "departments.csv",
+}
+
+
 class ThieuTepError(FileNotFoundError):
-    """Loi khi tep du lieu khong ton tai."""
+    """Loi khi khong tim thay tep du lieu."""
 
 
 class ThieuCotError(ValueError):
-    """Loi khi bang du lieu thieu cot khoa de ghep."""
+    """Loi khi bang du lieu thieu cot bat buoc."""
 
 
 class NguonDuLieu:
-    """Lop co so cho cac nguon du lieu."""
+    """Lop co so dai dien cho mot nguon du lieu."""
 
-    def __init__(self, ten: str, duong_dan: str | Path) -> None:
-        self.ten = ten
+    def __init__(self, duong_dan: Path):
         self.duong_dan = Path(duong_dan)
 
     def kiem_tra_ton_tai(self) -> None:
         """Kiem tra tep du lieu co ton tai hay khong."""
-        if not self.duong_dan.is_file():
+
+        if not self.duong_dan.exists():
             raise ThieuTepError(
-                f"Khong tim thay tep du lieu: {self.duong_dan}"
+                f"Khong tim thay tep: {self.duong_dan}"
             )
 
-    def doc(self) -> pd.DataFrame:
-        """Doc tep du lieu."""
-        raise NotImplementedError
-
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}({self.ten!r})"
+        if not self.duong_dan.is_file():
+            raise ThieuTepError(
+                f"Duong dan khong phai tep: {self.duong_dan}"
+            )
 
 
 class NguonCsv(NguonDuLieu):
-    """Doc mot tep CSV thanh bang du lieu."""
+    """Nguon du lieu duoc doc tu tep CSV."""
 
     def doc(self) -> pd.DataFrame:
-        """Doc tep CSV.
+        """Doc tep CSV va tra ve DataFrame."""
 
-        Tra ve:
-            Bang du lieu doc tu tep CSV.
-
-        Ngoai le:
-            ThieuTepError: khi tep khong ton tai.
-        """
         self.kiem_tra_ton_tai()
 
         bang = pd.read_csv(self.duong_dan)
 
+        if bang.empty:
+            raise ValueError(
+                f"Tep du lieu rong: {self.duong_dan.name}"
+            )
+
         NHAT_KY.info(
-            "Doc %s: %d dong, %d cot",
-            self.ten,
+            "Da doc %s: %s dong, %s cot.",
+            self.duong_dan.name,
             len(bang),
             len(bang.columns),
         )
@@ -68,80 +74,224 @@ class NguonCsv(NguonDuLieu):
         return bang
 
 
-class NguonSanPhamTrongDon(NguonCsv):
-    """Doc bang san pham trong don hang tu tep prior."""
+class NguonSanPhamTrongDon(NguonDuLieu):
+    """Nguon chi tiet san pham trong cac don hang prior."""
 
-    def doc(self) -> pd.DataFrame:
-        """Doc bang order_products__prior.csv."""
-        return super().doc()
+    def doc(
+        self,
+        kich_thuoc_khoi: int = 500_000,
+    ) -> pd.DataFrame:
+        """Doc tep lon theo tung khoi va ket hop thanh DataFrame."""
+
+        if kich_thuoc_khoi <= 0:
+            raise ValueError(
+                "Kich thuoc khoi phai lon hon 0."
+            )
+
+        self.kiem_tra_ton_tai()
+
+        cac_khoi = pd.read_csv(
+            self.duong_dan,
+            chunksize=kich_thuoc_khoi,
+        )
+
+        danh_sach_khoi = list(cac_khoi)
+
+        if not danh_sach_khoi:
+            raise ValueError(
+                f"Tep du lieu rong: {self.duong_dan.name}"
+            )
+
+        bang = pd.concat(
+            danh_sach_khoi,
+            ignore_index=True,
+        )
+
+        NHAT_KY.info(
+            "Da doc %s: %s dong, %s cot.",
+            self.duong_dan.name,
+            len(bang),
+            len(bang.columns),
+        )
+
+        return bang
 
 
 class BoNap:
-    """Quan ly cac nguon va hop nhat thanh mot bang Instacart."""
-
-    TEN_TEP = {
-        "orders": "orders.csv",
-        "order_products": "order_products__prior.csv",
-        "products": "products.csv",
-        "aisles": "aisles.csv",
-        "departments": "departments.csv",
-    }
+    """Quan ly viec nap va ket hop cac bang du lieu Instacart."""
 
     def __init__(
         self,
-        thu_muc: str | Path,
-    ) -> None:
-        """Tao bo nap du lieu.
+        thu_muc_du_lieu: Path,
+        kich_thuoc_khoi: int = 500_000,
+    ):
+        self.thu_muc_du_lieu = Path(thu_muc_du_lieu)
 
-        Tham so:
-            thu_muc: thu muc chua 5 tep CSV Instacart.
-        """
-        self._thu_muc = Path(thu_muc)
-
-        self._nguon = {
-            ten: (
-                NguonSanPhamTrongDon(ten, self._thu_muc / tep)
-                if ten == "order_products"
-                else NguonCsv(ten, self._thu_muc / tep)
+        if kich_thuoc_khoi <= 0:
+            raise ValueError(
+                "Kich thuoc khoi phai lon hon 0."
             )
-            for ten, tep in self.TEN_TEP.items()
-        }
+
+        self.kich_thuoc_khoi = kich_thuoc_khoi
+
+    def _duong_dan(self, ten_tep: str) -> Path:
+        """Lay duong dan day du cua tep du lieu."""
+
+        return self.thu_muc_du_lieu / ten_tep
+
+    def _doc_csv(self, ten_tep: str) -> pd.DataFrame:
+        """Doc mot tep CSV thong thuong."""
+
+        nguon = NguonCsv(
+            self._duong_dan(ten_tep)
+        )
+
+        return nguon.doc()
+
+    def _ghep(
+        self,
+        chinh: pd.DataFrame,
+        phu: pd.DataFrame,
+        cot_khoa: str,
+    ) -> pd.DataFrame:
+        """Ghep hai bang bang LEFT JOIN va kiem tra khoa."""
+
+        if cot_khoa not in chinh.columns:
+            raise ThieuCotError(
+                f"Bang chinh khong co cot khoa {cot_khoa}."
+            )
+
+        if cot_khoa not in phu.columns:
+            raise ThieuCotError(
+                f"Bang phu khong co cot khoa {cot_khoa}."
+            )
+
+        # Khoa cua bang phu khong duoc thieu.
+        if phu[cot_khoa].isna().any():
+            raise ValueError(
+                f"Bang phu co khoa {cot_khoa} bi thieu."
+            )
+
+        # Xac dinh quan he khoa khi ghep.
+        if cot_khoa == "order_id":
+            quan_he = "one_to_many"
+        else:
+            quan_he = "many_to_one"
+
+            if phu[cot_khoa].duplicated().any():
+                raise ValueError(
+                    f"Bang phu co khoa {cot_khoa} bi trung lap."
+                )
+
+        return chinh.merge(
+            phu,
+            on=cot_khoa,
+            how="left",
+            validate=quan_he,
+        )
 
     def nap(self) -> pd.DataFrame:
-        """Doc 5 nguon va ghep thanh bang du lieu chung.
+        """Nap va ket hop du lieu, chi lay cac don hang prior."""
 
-        Tra ve:
-            Bang du lieu Instacart da hop nhat.
+        # 1. Doc thong tin don hang.
+        orders = self._doc_csv(
+            TEN_TEP["orders"]
+        )
 
-        Ngoai le:
-            ThieuTepError: khi tep nguon khong ton tai.
-            ThieuCotError: khi thieu cot khoa de ghep.
-        """
+        if "eval_set" not in orders.columns:
+            raise ThieuCotError(
+                "Bang orders khong co cot eval_set."
+            )
 
-        orders = self._nguon["orders"].doc()
-        san_pham_don = self._nguon["order_products"].doc()
-        products = self._nguon["products"].doc()
-        aisles = self._nguon["aisles"].doc()
-        departments = self._nguon["departments"].doc()
+        if "order_id" not in orders.columns:
+            raise ThieuCotError(
+                "Bang orders khong co cot order_id."
+            )
 
+        # 2. Chi giu lai cac don hang prior.
+        orders = orders.loc[
+            orders["eval_set"].eq("prior")
+        ].copy()
+
+        if orders.empty:
+            raise ValueError(
+                "Khong co don hang prior trong orders.csv."
+            )
+
+        if orders["order_id"].isna().any():
+            raise ValueError(
+                "Bang orders co order_id bi thieu."
+            )
+
+        if orders["order_id"].duplicated().any():
+            raise ValueError(
+                "Bang orders co order_id bi trung lap."
+            )
+
+        NHAT_KY.info(
+            "So don hang prior: %s.",
+            len(orders),
+        )
+
+        # 3. Doc chi tiet san pham trong don prior.
+        nguon_prior = NguonSanPhamTrongDon(
+            self._duong_dan(
+                TEN_TEP["san_pham_trong_don"]
+            )
+        )
+
+        prior = nguon_prior.doc(
+            kich_thuoc_khoi=self.kich_thuoc_khoi
+        )
+
+        # 4. Doc cac bang danh muc.
+        products = self._doc_csv(
+            TEN_TEP["san_pham"]
+        )
+
+        aisles = self._doc_csv(
+            TEN_TEP["loi_di"]
+        )
+
+        departments = self._doc_csv(
+            TEN_TEP["phong_ban"]
+        )
+
+        # 5. Kiem tra khoa cua cac bang danh muc.
+        cac_khoa = {
+            "products": (products, "product_id"),
+            "aisles": (aisles, "aisle_id"),
+            "departments": (departments, "department_id"),
+        }
+
+        for ten_bang, (bang, cot_khoa) in cac_khoa.items():
+            if cot_khoa not in bang.columns:
+                raise ThieuCotError(
+                    f"Bang {ten_bang} khong co cot {cot_khoa}."
+                )
+
+        # 6. Ghep don hang voi chi tiet san pham prior.
         bang = self._ghep(
             orders,
-            san_pham_don,
+            prior,
             "order_id",
         )
 
+        # 7. Ghep thong tin san pham.
         bang = self._ghep(
             bang,
             products,
             "product_id",
         )
 
+        # 8. Ghep ten aisle.
         bang = self._ghep(
             bang,
             aisles,
             "aisle_id",
         )
 
+        # 9. Ghep ten department.
         bang = self._ghep(
             bang,
             departments,
@@ -149,61 +299,23 @@ class BoNap:
         )
 
         NHAT_KY.info(
-            "Hoan tat nap du lieu: %d dong, %d cot",
+            "Nap du lieu hoan tat: %s dong, %s cot.",
             len(bang),
             len(bang.columns),
         )
 
         return bang
 
-    @staticmethod
-    def _ghep(
-        chinh: pd.DataFrame,
-        phu: pd.DataFrame,
-        cot_khoa: str,
-    ) -> pd.DataFrame:
-        """Ghep hai bang theo khoa, giu cac dong cua bang chinh."""
-
-        for bang in (chinh, phu):
-            if cot_khoa not in bang.columns:
-                raise ThieuCotError(
-                    f"Khong tim thay cot khoa '{cot_khoa}'"
-                )
-
-        ket_qua = chinh.merge(
-            phu,
-            on=cot_khoa,
-            how="left",
-            validate="many_to_one",
-        )
-
-        NHAT_KY.info(
-            "Ghep theo %s: %d dong",
-            cot_khoa,
-            len(ket_qua),
-        )
-
-        return ket_qua
-
-    def __len__(self) -> int:
-        """Tra ve so nguon CSV duoc quan ly."""
-        return len(self._nguon)
-
 
 def nap_du_lieu(
-    duong_dan: str | Path,
+    duong_dan: Path,
+    kich_thuoc_khoi: int = 500_000,
 ) -> pd.DataFrame:
-    """Nap va hop nhat 5 tep CSV Instacart.
+    """Ham cong khai de nap du lieu Instacart."""
 
-    Tham so:
-        duong_dan: thu muc chua cac tep CSV.
+    bo_nap = BoNap(
+        duong_dan,
+        kich_thuoc_khoi,
+    )
 
-    Tra ve:
-        Bang du lieu Instacart da hop nhat.
-
-    Ngoai le:
-        ThieuTepError: khi tep nguon khong ton tai.
-        ThieuCotError: khi thieu cot khoa de ghep.
-    """
-
-    return BoNap(duong_dan).nap()
+    return bo_nap.nap()
