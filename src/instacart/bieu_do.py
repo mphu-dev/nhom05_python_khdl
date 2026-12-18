@@ -1,52 +1,21 @@
-"""Lop va ham ve bieu do: moi bieu do tra loi mot phan cua cau hoi phan tich.
-
-Ban nay tu chua du (khong can cau_hinh/lop_co_so/phan_tich), doc truc tiep
-tep instacart_sach_c.csv. Chay thu:  python bieu_do.py instacart_sach_c.csv ket_qua
-"""
+"""Lop va ham ve bieu do: moi bieu do tra loi mot phan cua cau hoi phan tich."""
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
-DPI = 150
-KICH_THUOC = (10, 6)
-DINH_DANG = "png"
-SO_LUOT_MUA_TOI_THIEU = 30   # nganh hang can it nhat chung nay dong de duoc ve
-TOP_N = 10
-TEN_THU = ("Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy")
-MIEN_THU = (0, 6)
-MIEN_GIO = (0, 23)
-MIEN_SO_NGAY = (0, 30)
+from .cau_hinh import CauHinh
+from .lop_co_so import CauHinhError, DuLieuRongError, KiemTraBang
+from .phan_tich import PhanTich
 
+DPI_TOI_THIEU = 150
 MAU_CHINH = "#3b7dd8"
 MAU_NHAN_MANH = "#d9534f"
 MAU_PHU = "#5aa469"
-
-COT = {
-    "ma_don": "order_id",
-    "thu_trong_tuan": "order_dow",
-    "gio": "order_hour_of_day",
-    "so_ngay_tu_lan_truoc": "days_since_prior_order",
-    "mua_lai": "reordered",
-    "nganh_hang": "department",
-}
-
-
-class ThieuCotError(ValueError):
-    """Bang thieu cot can thiet."""
-
-
-class DuLieuRongError(ValueError):
-    """Khong du du lieu de ve."""
-
-
-class MienGiaTriError(ValueError):
-    """Gia tri nam ngoai mien cho phep."""
 
 
 class VeBieuDo:
@@ -55,17 +24,30 @@ class VeBieuDo:
     TEN_HINH = ("h1_nhu_cau_theo_gio", "h2_ty_le_mua_lai_theo_nganh",
                 "h3_bien_dong_theo_thu", "h4_chu_ky_mua_lai")
 
-    def __init__(self) -> None:
-        """Kiem tra tham so ve.
+    def __init__(self, cau_hinh: CauHinh, phan_tich: PhanTich) -> None:
+        """Tao bo ve; dung PhanTich de lay so lieu tong hop.
+
+        Tham so:
+            cau_hinh: cau hinh cua du an (muc bieu_do, phan_tich, lam_sach, cot).
+            phan_tich: doi tuong tong hop so lieu.
+
+        Tra ve:
+            Khong co.
 
         Ngoai le:
-            ValueError: khi dpi < 150 hoac so ten thu khong khop mien thu.
+            CauHinhError: khi dpi nho hon 150 hoac so ten thu khong khop mien ngay.
         """
-        thap, cao = MIEN_THU
-        if DPI < 150:
-            raise ValueError("DPI phai tu 150 tro len")
-        if len(TEN_THU) != cao - thap + 1:
-            raise ValueError("TEN_THU phai co dung so phan tu cua MIEN_THU")
+        self._cau_hinh = cau_hinh
+        self._phan_tich = phan_tich
+        self._cot = cau_hinh["cot"]
+        self._tham_so = cau_hinh["bieu_do"]
+        self._mien = cau_hinh["lam_sach"]["mien_gia_tri"]
+        self._ten_thu = list(self._tham_so["ten_thu"])
+        thap, cao = self._mien["thu_trong_tuan"]
+        if self._tham_so["dpi"] < DPI_TOI_THIEU:
+            raise CauHinhError(f"bieu_do.dpi phai tu {DPI_TOI_THIEU} tro len")
+        if len(self._ten_thu) != cao - thap + 1:
+            raise CauHinhError("bieu_do.ten_thu phai co dung so phan tu cua mien thu_trong_tuan")
         self._thap_thu = thap
 
     def ve(self, df: pd.DataFrame, thu_muc_ra: Path) -> list[Path]:
@@ -80,75 +62,37 @@ class VeBieuDo:
 
         Ngoai le:
             ThieuCotError: khi thieu cot can thiet.
-            DuLieuRongError: khi df rong hoac khong nganh hang nao du luot mua.
+            DuLieuRongError: khi df rong, khong nganh hang nao du luot mua, hoac khong don
+                nao co so ngay tu lan truoc.
+            CotToanThieuError: khi mot cot bat buoc toan gia tri thieu.
             MienGiaTriError: khi thu, gio hoac so ngay nam ngoai mien cho phep.
         """
-        self._kiem_tra(df)
-        bang_nganh = self._bang_nganh(df)
-        du_dieu_kien = bang_nganh[bang_nganh["so_dong"] >= SO_LUOT_MUA_TOI_THIEU]
+        bang_nganh = self._phan_tich.bang_nhom_hang(df)
+        du_dieu_kien = bang_nganh[bang_nganh["so_dong"]
+                                  >= self._cau_hinh["phan_tich"]["so_luot_mua_toi_thieu"]]
         if du_dieu_kien.empty:
             raise DuLieuRongError("Khong nganh hang nao du so luot mua toi thieu de ve")
-        cac_hinh = [self._ve_nhu_cau_theo_gio(self._ma_tran(df)),
-                    self._ve_ty_le_mua_lai(du_dieu_kien, float(df[COT["mua_lai"]].mean())),
+        ma_tran = self._phan_tich.ma_tran_nhu_cau(df)
+        cac_hinh = [self._ve_nhu_cau_theo_gio(ma_tran),
+                    self._ve_ty_le_mua_lai(du_dieu_kien, float(df[self._cot["mua_lai"]].mean())),
                     self._ve_bien_dong_theo_thu(df, du_dieu_kien),
                     self._ve_chu_ky_mua_lai(df)]
         thu_muc_ra = Path(thu_muc_ra)
         thu_muc_ra.mkdir(parents=True, exist_ok=True)
         duong_dan = []
         for ten, hinh in zip(self.TEN_HINH, cac_hinh):
-            dich = thu_muc_ra / f"{ten}.{DINH_DANG}"
-            hinh.savefig(dich, dpi=DPI)
+            dich = thu_muc_ra / f"{ten}.{self._tham_so['dinh_dang']}"
+            hinh.savefig(dich, dpi=self._tham_so["dpi"])
             duong_dan.append(dich)
         return duong_dan
 
-    # ---------- kiem tra va tong hop so lieu ----------
-
-    @staticmethod
-    def _kiem_tra(df: pd.DataFrame) -> None:
-        """Kiem tra cot, du lieu rong va mien gia tri."""
-        thieu = [c for c in COT.values() if c not in df.columns]
-        if thieu:
-            raise ThieuCotError(f"Thieu cot: {thieu}")
-        if df.empty:
-            raise DuLieuRongError("Bang du lieu rong")
-        for khoa, (thap, cao) in (("thu_trong_tuan", MIEN_THU), ("gio", MIEN_GIO)):
-            cot = df[COT[khoa]]
-            if cot.min() < thap or cot.max() > cao:
-                raise MienGiaTriError(f"{COT[khoa]} nam ngoai mien {thap}..{cao}")
-        so_ngay = df[COT["so_ngay_tu_lan_truoc"]].dropna()
-        if not so_ngay.empty and (so_ngay.min() < MIEN_SO_NGAY[0]
-                                  or so_ngay.max() > MIEN_SO_NGAY[1]):
-            raise MienGiaTriError(f"{COT['so_ngay_tu_lan_truoc']} nam ngoai mien {MIEN_SO_NGAY}")
-
-    def _bang_nganh(self, df: pd.DataFrame) -> pd.DataFrame:
-        """So dong, ty le mua lai va he so bien thien theo thu cua tung nganh hang."""
-        nganh, thu = COT["nganh_hang"], COT["thu_trong_tuan"]
-        cac_thu = range(MIEN_THU[0], MIEN_THU[1] + 1)
-        dong = []
-        for ten, nhom in df.groupby(nganh):
-            theo_thu = nhom[thu].value_counts().reindex(cac_thu, fill_value=0)
-            dong.append({nganh: ten, "so_dong": len(nhom),
-                         "ty_le_mua_lai": nhom[COT["mua_lai"]].mean(),
-                         "he_so_bien_thien": theo_thu.std(ddof=0) / theo_thu.mean()})
-        return pd.DataFrame(dong)
-
-    @staticmethod
-    def _ma_tran(df: pd.DataFrame) -> pd.DataFrame:
-        """Ma tran so san pham ban ra: hang = thu, cot = gio (du 7 x 24 o)."""
-        ma_tran = pd.crosstab(df[COT["thu_trong_tuan"]], df[COT["gio"]])
-        return ma_tran.reindex(index=range(MIEN_THU[0], MIEN_THU[1] + 1),
-                               columns=range(MIEN_GIO[0], MIEN_GIO[1] + 1), fill_value=0)
-
-    # ---------- ve hinh ----------
-
-    @staticmethod
-    def _tao_hinh() -> Figure:
-        """Tao khung hinh theo kich thuoc co dinh (khong dung pyplot)."""
-        return Figure(figsize=KICH_THUOC, layout="constrained")
+    def _tao_hinh(self) -> Figure:
+        """Tao khung hinh theo kich thuoc trong cau hinh (khong dung pyplot)."""
+        return Figure(figsize=tuple(self._tham_so["kich_thuoc"]), layout="constrained")
 
     def _nhan_thu(self, thu: int) -> str:
         """Ten thu trong tuan ung voi ma thu."""
-        return TEN_THU[int(thu) - self._thap_thu]
+        return self._ten_thu[int(thu) - self._thap_thu]
 
     def _ve_nhu_cau_theo_gio(self, ma_tran: pd.DataFrame) -> Figure:
         """Ban do nhiet so san pham ban ra theo thu va gio: nhu cau tap trung khi nao."""
@@ -164,14 +108,15 @@ class VeBieuDo:
         hinh.colorbar(anh, ax=truc, label="Số sản phẩm bán ra")
         truc.set_title("Nhu cầu mua sắm theo thứ trong tuần và giờ trong ngày")
         truc.set_xlabel("Giờ đặt hàng (giờ)")
-        truc.set_ylabel(f"Thứ trong tuần (quy ước mã 0 = {TEN_THU[0]})")
+        truc.set_ylabel(f"Thứ trong tuần (quy ước mã 0 = {self._ten_thu[0]})")
         truc.legend(loc="lower right")
         return hinh
 
     def _ve_ty_le_mua_lai(self, du_dieu_kien: pd.DataFrame, ty_le_chung: float) -> Figure:
         """Cot ngang ty le mua lai cua cac nganh hang nhieu luot mua nhat, truc bat dau tu 0."""
-        nganh = COT["nganh_hang"]
-        top = du_dieu_kien.nlargest(TOP_N, "so_dong").sort_values("ty_le_mua_lai")
+        nganh = self._cot["nganh_hang"]
+        top = du_dieu_kien.nlargest(self._cau_hinh["phan_tich"]["top_n"], "so_dong")
+        top = top.sort_values("ty_le_mua_lai")
         hinh = self._tao_hinh()
         truc = hinh.subplots()
         cot = truc.barh(top[nganh].astype(str), top["ty_le_mua_lai"] * 100, color=MAU_CHINH,
@@ -188,23 +133,24 @@ class VeBieuDo:
 
     def _ve_bien_dong_theo_thu(self, df: pd.DataFrame, du_dieu_kien: pd.DataFrame) -> Figure:
         """Duong ty trong san luong theo thu: nganh bien dong nhat, on dinh nhat, ca thi truong."""
-        nganh, thu = COT["nganh_hang"], COT["thu_trong_tuan"]
+        nganh, thu = self._cot["nganh_hang"], self._cot["thu_trong_tuan"]
         he_so = du_dieu_kien.set_index(nganh)["he_so_bien_thien"]
-        cac_ngay = list(range(MIEN_THU[0], MIEN_THU[1] + 1))
+        dem = self._phan_tich.tong_hop(df, [nganh, thu])
+        cac_ngay = list(range(self._thap_thu, self._thap_thu + len(self._ten_thu)))
 
-        def ty_trong(ma_thu: pd.Series) -> np.ndarray:
-            theo_thu = ma_thu.value_counts().reindex(cac_ngay, fill_value=0)
-            return (theo_thu / theo_thu.sum() * 100).to_numpy()
+        def ty_trong(so_dong: pd.Series) -> pd.Series:
+            theo_thu = so_dong.reindex(cac_ngay, fill_value=0)
+            return theo_thu / theo_thu.sum() * 100
 
         duong = {}
         for ten, mo_ta in ((he_so.idxmax(), "biến động nhất"), (he_so.idxmin(), "ổn định nhất")):
             nhan = f"{ten} ({mo_ta}, hệ số biến thiên = {he_so[ten]:.2f})"
-            duong[nhan] = ty_trong(df.loc[df[nganh] == ten, thu])
-        duong["Tất cả ngành"] = ty_trong(df[thu])
+            duong[nhan] = ty_trong(dem[dem[nganh] == ten].set_index(thu)["so_dong"])
+        duong["Tất cả ngành"] = ty_trong(dem.groupby(thu)["so_dong"].sum())
         hinh = self._tao_hinh()
         truc = hinh.subplots()
         for (nhan, chuoi), mau in zip(duong.items(), (MAU_NHAN_MANH, MAU_PHU, "gray")):
-            truc.plot(TEN_THU, chuoi, marker="o", color=mau, label=nhan)
+            truc.plot(self._ten_thu, chuoi.to_numpy(), marker="o", color=mau, label=nhan)
         truc.set_ylim(bottom=0)
         truc.set_title("Phân bố nhu cầu theo thứ trong tuần: ngành biến động nhất và ổn định nhất")
         truc.set_xlabel("Thứ trong tuần")
@@ -214,8 +160,9 @@ class VeBieuDo:
 
     def _ve_chu_ky_mua_lai(self, df: pd.DataFrame) -> Figure:
         """Phan bo so ngay giua hai don lien tiep cua mot khach (moi don tinh mot lan)."""
-        so_ngay, ma_don = COT["so_ngay_tu_lan_truoc"], COT["ma_don"]
-        thap, cao = MIEN_SO_NGAY
+        so_ngay, ma_don = self._cot["so_ngay_tu_lan_truoc"], self._cot["ma_don"]
+        thap, cao = self._mien["so_ngay_tu_lan_truoc"]
+        KiemTraBang.yeu_cau_mien(df, so_ngay, thap, cao)
         theo_don = df.drop_duplicates(subset=[ma_don])[so_ngay].dropna()
         if theo_don.empty:
             raise DuLieuRongError("Khong don hang nao co so ngay tu lan truoc")
@@ -248,13 +195,8 @@ def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     Ngoai le:
         ThieuCotError: khi thieu cot can thiet.
         DuLieuRongError: khi df rong hoac khong du du lieu de ve.
+        CotToanThieuError: khi mot cot bat buoc toan gia tri thieu.
         MienGiaTriError: khi thu, gio hoac so ngay nam ngoai mien cho phep.
     """
-    return VeBieuDo().ve(df, Path(thu_muc_ra))
-
-
-if __name__ == "__main__":
-    tep_vao = sys.argv[1] if len(sys.argv) > 1 else "instacart_sach_c.csv"
-    thu_muc = sys.argv[2] if len(sys.argv) > 2 else "ket_qua"
-    for p in ve_bieu_do(pd.read_csv(tep_vao), thu_muc):
-        print("Da ghi:", p)
+    cau_hinh = CauHinh.tu_tep()
+    return VeBieuDo(cau_hinh, PhanTich(cau_hinh)).ve(df, Path(thu_muc_ra))
