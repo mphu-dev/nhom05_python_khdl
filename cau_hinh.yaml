@@ -22,9 +22,6 @@ nguon:
   ke_hang: aisles.csv
   nganh_hang: departments.csv
 
-# Chi lay cac don thuoc nhung tap nay (tap "test" khong co chi tiet san pham)
-tap_su_dung: [prior, train]
-
 # Lay mau theo khach hang de du lieu vua bo nho (prior co ~32 trieu dong).
 # null = dung toan bo du lieu.
 lay_mau:
