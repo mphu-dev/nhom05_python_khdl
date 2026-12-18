@@ -28,7 +28,7 @@ tap_su_dung: [prior, train]
 # Lay mau theo khach hang de du lieu vua bo nho (prior co ~32 trieu dong).
 # null = dung toan bo du lieu.
 lay_mau:
-  ti_le_khach_hang: 0.05
+  ti_le_khach_hang: 0.5
 
 tep_trung_gian:
   da_nap: da_nap.csv
