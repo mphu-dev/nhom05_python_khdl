@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from instacart.bieu_do import VeBieuDo  # noqa: E402
 from instacart.cau_hinh import CauHinh  # noqa: E402
 from instacart.lam_sach import LamSach, ThongKeLamSach  # noqa: E402
-from instacart.lop_co_so import LoiDuAn, ThieuTepError  # noqa: E402
+from instacart.lop_co_so import DuLieuRongError, LoiDuAn, ThieuCotError, ThieuTepError  # noqa: E402
 from instacart.nap import BoNap  # noqa: E402
 from instacart.phan_tich import PhanTich, TomTat  # noqa: E402
 
@@ -61,7 +61,11 @@ class DieuPhoi:
         """
         self._cau_hinh = cau_hinh
         self._bat_dau = time.perf_counter()
-
+        
+    def thoi_gian_chay(self) -> float:
+        """So giay tu luc tao bo dieu phoi."""
+        return time.perf_counter() - self._bat_dau
+        
     def _tep(self, loai: str, khoa: str) -> Path:
         """Duong dan tep trung gian (hoac tep sach) theo ten trong cau hinh."""
         ten = self._cau_hinh["tep_sach"] if khoa == "tep_sach" else (
@@ -142,6 +146,24 @@ class DieuPhoi:
             cac_buoc[ten]()
             print(f"[xong] {ten}")
 
+def chay_nap(cau_hinh: CauHinh) -> None:
+    """Chay giai doan nap (doc, ghep, loc tap, lay mau) rieng le."""
+    DieuPhoi(cau_hinh).nap()
+
+
+def chay_lam_sach(cau_hinh: CauHinh) -> None:
+    """Chay giai doan lam sach rieng le (can da chay nap)."""
+    DieuPhoi(cau_hinh).lam_sach()
+
+
+def chay_phan_tich(cau_hinh: CauHinh) -> None:
+    """Chay giai doan phan tich rieng le (can da chay lam sach)."""
+    DieuPhoi(cau_hinh).phan_tich()
+
+
+def chay_bieu_do(cau_hinh: CauHinh) -> None:
+    """Chay giai doan bieu do rieng le (can da chay phan tich)."""
+    DieuPhoi(cau_hinh).bieu_do()
 
 def doc_tham_so(argv: list[str] | None = None) -> argparse.Namespace:
     """Doc tham so dong lenh; gia tri --giai-doan khong hop le thi thoat voi ma khac 0."""
