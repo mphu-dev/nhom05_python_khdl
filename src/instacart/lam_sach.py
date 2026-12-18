@@ -6,7 +6,6 @@ from __future__ import annotations
 import logging
 import re
 
-import numpy as np
 import pandas as pd
 from pandas.api import types as kieu
 
@@ -23,13 +22,19 @@ class DuLieuRongError(ValueError):
 
 
 class CotToanThieuError(ValueError):
-    """Loi khi cot khoa chinh chi co gia tri thieu."""
+    """Loi khi cot bat buoc chi co gia tri thieu."""
 
 
 class LamSach:
     """Lam sach bang du lieu Instacart da duoc hop nhat."""
 
-    COT_BAT_BUOC = ["order_id", "product_id"]
+    COT_BAT_BUOC = [
+        "order_id",
+        "user_id",
+        "product_id",
+        "department",
+        "reordered",
+    ]
 
     COT_SO = [
         "order_id",
@@ -45,22 +50,25 @@ class LamSach:
         "department_id",
     ]
 
-    COT_DANH_MUC = ["eval_set", "aisle", "department"]
+    COT_DANH_MUC = [
+        "product_name",
+        "aisle",
+        "department",
+        "eval_set",
+    ]
+
+    MIEN_GIA_TRI = {
+        "order_dow": (0, 6),
+        "order_hour_of_day": (0, 23),
+        "days_since_prior_order": (0, 30),
+        "order_number": (1, None),
+        "add_to_cart_order": (1, None),
+        "reordered": (0, 1),
+    }
 
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Lam sach bang, khong thay doi du lieu dau vao.
+        """Lam sach bang va khong thay doi du lieu dau vao."""
 
-        Tham so:
-            df: bang du lieu Instacart da hop nhat.
-
-        Tra ve:
-            Bang moi da duoc lam sach.
-
-        Ngoai le:
-            ThieuCotError: khi thieu cot bat buoc.
-            DuLieuRongError: khi bang khong co dong.
-            CotToanThieuError: khi cot khoa chinh toan gia tri thieu.
-        """
         self._kiem_tra(df)
 
         vao = len(df)
@@ -71,14 +79,17 @@ class LamSach:
         bang = self._chuan_hoa_chu(bang)
         bang = self._ep_kieu(bang)
 
+        # Loai dong thieu gia tri tai cac cot bat buoc.
         bang = self._loai(
             bang,
             bang.dropna(subset=self.COT_BAT_BUOC),
-            "thieu ma don hang hoac ma san pham",
+            "thieu gia tri tai cot bat buoc",
         )
 
+        # Loai ban ghi trung theo ma don va ma san pham.
         bang = self._bo_trung(bang)
 
+        # Loai cac gia tri nam ngoai mien hop le.
         bang = self._loai_khong_hop_le(bang)
 
         bang = bang.reset_index(drop=True)
@@ -93,36 +104,49 @@ class LamSach:
 
     @classmethod
     def _kiem_tra(cls, df: pd.DataFrame) -> None:
-        """Kiem tra bang dau vao."""
+        """Kiem tra bang du lieu dau vao."""
+
         if not isinstance(df, pd.DataFrame):
-            raise TypeError("Du lieu dau vao phai la pandas DataFrame.")
-
-        if df.empty:
-            raise DuLieuRongError("Bang du lieu khong co dong.")
-
-        thieu = [cot for cot in cls.COT_BAT_BUOC if cot not in df.columns]
-
-        if thieu:
-            raise ThieuCotError(f"Thieu cot bat buoc: {thieu}")
-
-        if df[cls.COT_BAT_BUOC].isna().all(axis=0).any():
-            cot_loi = df[cls.COT_BAT_BUOC].columns[
-                df[cls.COT_BAT_BUOC].isna().all()
-            ].tolist()
-
-            raise CotToanThieuError(
-                f"Cot khoa chinh toan gia tri thieu: {cot_loi}"
+            raise TypeError(
+                "Du lieu dau vao phai la pandas DataFrame."
             )
 
-    def _chuan_hoa_chu(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Chuan hoa khoang trang va chu viet trong cac cot danh muc."""
+        if df.empty:
+            raise DuLieuRongError(
+                "Bang du lieu khong co dong."
+            )
 
-        cot_chu = [
-            cot for cot in ["product_name", "aisle", "department", "eval_set"]
-            if cot in bang.columns
+        thieu = [
+            cot for cot in cls.COT_BAT_BUOC
+            if cot not in df.columns
         ]
 
-        for cot in cot_chu:
+        if thieu:
+            raise ThieuCotError(
+                f"Thieu cot bat buoc: {thieu}"
+            )
+
+        cot_toan_thieu = [
+            cot for cot in cls.COT_BAT_BUOC
+            if df[cot].isna().all()
+        ]
+
+        if cot_toan_thieu:
+            raise CotToanThieuError(
+                "Cot bat buoc toan gia tri thieu: "
+                f"{cot_toan_thieu}"
+            )
+
+    def _chuan_hoa_chu(
+        self,
+        bang: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Chuan hoa khoang trang va chu viet trong danh muc."""
+
+        for cot in self.COT_DANH_MUC:
+            if cot not in bang.columns:
+                continue
+
             bang[cot] = bang[cot].map(
                 lambda gia_tri: (
                     re.sub(r"\s+", " ", gia_tri).strip()
@@ -143,8 +167,11 @@ class LamSach:
 
         return bang
 
-    def _ep_kieu(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Ep cac cot so ve dang so; gia tri khong hop le thanh NaN."""
+    def _ep_kieu(
+        self,
+        bang: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Ep cac cot so ve dang so."""
 
         for cot in self.COT_SO:
             if cot in bang.columns:
@@ -155,8 +182,11 @@ class LamSach:
 
         return bang
 
-    def _bo_trung(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Loai ban ghi trung theo cap ma don hang va ma san pham."""
+    def _bo_trung(
+        self,
+        bang: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Loai ban ghi trung theo order_id va product_id."""
 
         truoc = len(bang)
 
@@ -166,44 +196,41 @@ class LamSach:
         )
 
         if len(bang) < truoc:
-            NHAT_KY.info("Loai %d dong trung lap", truoc - len(bang))
+            NHAT_KY.info(
+                "Loai %d dong trung lap",
+                truoc - len(bang),
+            )
 
         return bang
 
-    def _loai_khong_hop_le(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Loai cac gia tri so nam ngoai mien gia tri hop le."""
+    def _loai_khong_hop_le(
+        self,
+        bang: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Loai cac dong co gia tri nam ngoai mien hop le."""
 
-        dieu_kien = pd.Series(True, index=bang.index)
+        dieu_kien = pd.Series(
+            True,
+            index=bang.index,
+        )
 
-        # Thu trong tuan: tu 0 den 6.
-        if "order_dow" in bang.columns:
-            dieu_kien &= bang["order_dow"].between(0, 6) | bang[
-                "order_dow"
-            ].isna()
+        for cot, (min_value, max_value) in self.MIEN_GIA_TRI.items():
+            if cot not in bang.columns:
+                continue
 
-        # Gio dat hang: tu 0 den 23.
-        if "order_hour_of_day" in bang.columns:
-            dieu_kien &= bang["order_hour_of_day"].between(
-                0, 23
-            ) | bang["order_hour_of_day"].isna()
+            hop_le = bang[cot].notna()
 
-        # So lan dat hang phai lon hon hoac bang 1.
-        if "order_number" in bang.columns:
-            dieu_kien &= (bang["order_number"] >= 1) | bang[
-                "order_number"
-            ].isna()
+            if min_value is not None:
+                hop_le &= bang[cot] >= min_value
 
-        # Vi tri san pham trong gio hang phai lon hon hoac bang 1.
-        if "add_to_cart_order" in bang.columns:
-            dieu_kien &= (bang["add_to_cart_order"] >= 1) | bang[
-                "add_to_cart_order"
-            ].isna()
+            if max_value is not None:
+                hop_le &= bang[cot] <= max_value
 
-        # reordered chi nhan 0 hoac 1.
-        if "reordered" in bang.columns:
-            dieu_kien &= bang["reordered"].isin([0, 1]) | bang[
-                "reordered"
-            ].isna()
+            # Cho phep thieu days_since_prior_order.
+            if cot == "days_since_prior_order":
+                hop_le |= bang[cot].isna()
+
+            dieu_kien &= hop_le
 
         return self._loai(
             bang,
@@ -217,12 +244,14 @@ class LamSach:
         sau: pd.DataFrame,
         ly_do: str,
     ) -> pd.DataFrame:
-        """Ghi nhat ky so dong bi loai trong tung buoc."""
+        """Ghi nhat ky so dong bi loai."""
 
-        if len(truoc) != len(sau):
+        so_loai = len(truoc) - len(sau)
+
+        if so_loai > 0:
             NHAT_KY.info(
                 "Loai %d dong: %s",
-                len(truoc) - len(sau),
+                so_loai,
                 ly_do,
             )
 
@@ -230,12 +259,10 @@ class LamSach:
 
 
 class ThongKeLamSach:
-    """Thong ke cac loi du lieu truoc va sau khi lam sach."""
+    """Thong ke loi du lieu truoc va sau khi lam sach."""
 
-    COT_BAT_BUOC = ["order_id", "product_id"]
-
+    COT_BAT_BUOC = LamSach.COT_BAT_BUOC
     COT_SO = LamSach.COT_SO
-
     COT_DANH_MUC = LamSach.COT_DANH_MUC
 
     def dem(
@@ -243,17 +270,14 @@ class ThongKeLamSach:
         truoc: pd.DataFrame,
         sau: pd.DataFrame,
     ) -> dict[str, int]:
-        """Dem so loi da duoc xu ly.
-
-        Tra ve:
-            Tu dien gom:
-            gia_tri_thieu,
-            ban_ghi_trung,
-            kieu_sai,
-            danh_muc_chuan_hoa.
-        """
+        """Thong ke cac loi du lieu da duoc xu ly."""
 
         for bang in (truoc, sau):
+            if not isinstance(bang, pd.DataFrame):
+                raise TypeError(
+                    "Du lieu thong ke phai la pandas DataFrame."
+                )
+
             thieu = [
                 cot for cot in self.COT_BAT_BUOC
                 if cot not in bang.columns
@@ -264,27 +288,41 @@ class ThongKeLamSach:
                     f"Thieu cot bat buoc: {thieu}"
                 )
 
-        cac_dem = {
-            "gia_tri_thieu": self._thieu,
-            "ban_ghi_trung": self._trung,
-            "kieu_sai": self._kieu_sai,
-            "danh_muc_chuan_hoa": self._danh_muc_chua_chuan,
-        }
-
         return {
-            ten: max(0, int(ham(truoc) - ham(sau)))
-            for ten, ham in cac_dem.items()
+            "gia_tri_thieu": max(
+                0,
+                self._thieu(truoc) - self._thieu(sau),
+            ),
+            "ban_ghi_trung": max(
+                0,
+                self._trung(truoc) - self._trung(sau),
+            ),
+            "kieu_sai": max(
+                0,
+                self._kieu_sai(truoc) - self._kieu_sai(sau),
+            ),
+            "danh_muc_chuan_hoa": max(
+                0,
+                self._danh_muc_chua_chuan(truoc)
+                - self._danh_muc_chua_chuan(sau),
+            ),
+            "gia_tri_ngoai_mien": max(
+                0,
+                self._ngoai_mien(truoc)
+                - self._ngoai_mien(sau),
+            ),
         }
 
     def _thieu(self, bang: pd.DataFrame) -> int:
-        """Dem so o thieu trong cac cot khoa chinh."""
+        """Dem so o thieu trong cac cot bat buoc."""
 
         return int(
             bang[self.COT_BAT_BUOC].isna().sum().sum()
         )
 
-    def _trung(self, bang: pd.DataFrame) -> int:
-        """Dem so ban ghi trung theo order_id va product_id."""
+    @staticmethod
+    def _trung(bang: pd.DataFrame) -> int:
+        """Dem so ban ghi trung theo cap ma don va ma san pham."""
 
         return int(
             bang.duplicated(
@@ -294,7 +332,7 @@ class ThongKeLamSach:
         )
 
     def _kieu_sai(self, bang: pd.DataFrame) -> int:
-        """Dem cac o co gia tri nhung khong ep duoc sang kieu so."""
+        """Dem cac o co gia tri khong ep duoc sang kieu so."""
 
         tong = 0
 
@@ -302,19 +340,21 @@ class ThongKeLamSach:
             if cot not in bang.columns:
                 continue
 
-            if not kieu.is_numeric_dtype(bang[cot]):
-                so = pd.to_numeric(
-                    bang[cot],
-                    errors="coerce",
-                )
+            so = pd.to_numeric(
+                bang[cot],
+                errors="coerce",
+            )
 
-                tong += int(
-                    (bang[cot].notna() & so.isna()).sum()
-                )
+            tong += int(
+                (bang[cot].notna() & so.isna()).sum()
+            )
 
         return tong
 
-    def _danh_muc_chua_chuan(self, bang: pd.DataFrame) -> int:
+    def _danh_muc_chua_chuan(
+        self,
+        bang: pd.DataFrame,
+    ) -> int:
         """Dem cac gia tri danh muc chua duoc chuan hoa."""
 
         tong = 0
@@ -337,21 +377,33 @@ class ThongKeLamSach:
 
         return tong
 
+    def _ngoai_mien(self, bang: pd.DataFrame) -> int:
+        """Dem so o co gia tri nam ngoai mien hop le."""
+
+        tong = 0
+
+        for cot, (min_value, max_value) in LamSach.MIEN_GIA_TRI.items():
+            if cot not in bang.columns:
+                continue
+
+            khong_hop_le = bang[cot].notna()
+
+            if min_value is not None:
+                khong_hop_le &= bang[cot] < min_value
+
+            if max_value is not None:
+                khong_hop_le |= (
+                    bang[cot].notna()
+                    & (bang[cot] > max_value)
+                )
+
+            tong += int(khong_hop_le.sum())
+
+        return tong
+
 
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
-    """Lam sach bang du lieu Instacart.
-
-    Tham so:
-        df: bang du lieu Instacart da hop nhat.
-
-    Tra ve:
-        Bang moi da lam sach.
-
-    Ngoai le:
-        ThieuCotError: khi thieu cot bat buoc.
-        DuLieuRongError: khi bang khong co dong.
-        CotToanThieuError: khi cot khoa chinh toan gia tri thieu.
-    """
+    """Ham lam sach du lieu Instacart."""
 
     return LamSach().lam_sach(df)
 
@@ -360,6 +412,6 @@ def thong_ke_lam_sach(
     truoc: pd.DataFrame,
     sau: pd.DataFrame,
 ) -> dict[str, int]:
-    """Thong ke so loi du lieu da duoc xu ly."""
+    """Ham thong ke cac loi du lieu da duoc xu ly."""
 
     return ThongKeLamSach().dem(truoc, sau)
