@@ -18,7 +18,6 @@ duong_dan:
 nguon:
   don_hang: orders.csv
   chi_tiet_don_truoc: order_products__prior.csv
-  chi_tiet_don_train: order_products__train.csv
   san_pham: products.csv
   ke_hang: aisles.csv
   nganh_hang: departments.csv
@@ -29,7 +28,7 @@ tap_su_dung: [prior, train]
 # Lay mau theo khach hang de du lieu vua bo nho (prior co ~32 trieu dong).
 # null = dung toan bo du lieu.
 lay_mau:
-  ti_le_khach_hang: 0.1
+  ti_le_khach_hang: 0.5
 
 tep_trung_gian:
   da_nap: da_nap.csv
