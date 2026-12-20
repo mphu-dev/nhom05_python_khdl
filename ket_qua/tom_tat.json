@@ -6,8 +6,7 @@
     "23110152",
     "23110179"
   ],
-  "cau_hoi": "Nhu cầu mua sắm trên Instacart tập trung vào thứ mấy và khung giờ nào, ngành hàng nào biến động theo
-    ngày trong tuần nhiều nhất, và ngành hàng nào có tỷ lệ mua lại cao nhất, thấp nhất?",
+  "cau_hoi": "Nhu cầu mua sắm trên Instacart tập trung vào thứ mấy và khung giờ nào, ngành hàng nào biến động theo ngày trong tuần nhiều nhất, và ngành hàng nào có tỷ lệ mua lại cao nhất, thấp nhất?",
   "nguon_du_lieu": [
     {
       "ten": "don_hang",
