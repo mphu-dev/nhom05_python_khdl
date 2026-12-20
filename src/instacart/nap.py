@@ -12,7 +12,7 @@ import pandas as pd
 NHAT_KY = logging.getLogger("instacart.nap")
 
 
-# Ten cac tep du lieu, thong nhat voi config.yaml.
+# Ten cac tep du lieu, thong nhat voi cau_hinh.yaml.
 TEN_TEP = {
     "don_hang": "orders.csv",
     "chi_tiet_don_truoc": "order_products__prior.csv",
@@ -167,13 +167,11 @@ class BoNap:
                 f"Bang phu khong co cot khoa {cot_khoa}."
             )
 
-        # Khoa cua bang phu khong duoc thieu.
         if phu[cot_khoa].isna().any():
             raise ValueError(
                 f"Bang phu co khoa {cot_khoa} bi thieu."
             )
 
-        # Xac dinh quan he khoa khi ghep.
         if cot_khoa == "order_id":
             quan_he = "one_to_many"
         else:
@@ -192,32 +190,24 @@ class BoNap:
         )
 
     def nap(self) -> pd.DataFrame:
-        """Nap va ket hop du lieu, chi lay cac don hang prior."""
+        """Nap va ket hop toan bo du lieu Instacart."""
 
-        # 1. Doc thong tin don hang.
+        # 1. Doc toan bo thong tin don hang.
         orders = self._doc_csv(
             TEN_TEP["don_hang"]
         )
 
-        if "eval_set" not in orders.columns:
-            raise ThieuCotError(
-                "Bang orders khong co cot eval_set."
-            )
+        # 2. Kiem tra cac cot khoa va phan loai don hang.
+        cot_bat_buoc = [
+            "order_id",
+            "eval_set",
+        ]
 
-        if "order_id" not in orders.columns:
-            raise ThieuCotError(
-                "Bang orders khong co cot order_id."
-            )
-
-        # 2. Chi giu lai cac don hang prior.
-        orders = orders.loc[
-            orders["eval_set"].eq("prior")
-        ].copy()
-
-        if orders.empty:
-            raise ValueError(
-                "Khong co don hang prior trong orders.csv."
-            )
+        for cot in cot_bat_buoc:
+            if cot not in orders.columns:
+                raise ThieuCotError(
+                    f"Bang orders khong co cot {cot}."
+                )
 
         if orders["order_id"].isna().any():
             raise ValueError(
@@ -228,11 +218,6 @@ class BoNap:
             raise ValueError(
                 "Bang orders co order_id bi trung lap."
             )
-
-        NHAT_KY.info(
-            "So don hang prior: %s.",
-            len(orders),
-        )
 
         # 3. Doc chi tiet san pham trong don prior.
         nguon_prior = NguonSanPhamTrongDon(
@@ -271,7 +256,7 @@ class BoNap:
                     f"Bang {ten_bang} khong co cot {cot_khoa}."
                 )
 
-        # 6. Ghep don hang voi chi tiet san pham prior.
+        # 6. Ghep toan bo don hang voi chi tiet san pham prior.
         bang = self._ghep(
             orders,
             prior,
