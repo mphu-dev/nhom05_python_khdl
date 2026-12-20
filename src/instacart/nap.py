@@ -12,13 +12,13 @@ import pandas as pd
 NHAT_KY = logging.getLogger("instacart.nap")
 
 
-# Ten cac tep du lieu can su dung.
+# Ten cac tep du lieu, thong nhat voi config.yaml.
 TEN_TEP = {
-    "orders": "orders.csv",
-    "san_pham_trong_don": "order_products__prior.csv",
+    "don_hang": "orders.csv",
+    "chi_tiet_don_truoc": "order_products__prior.csv",
     "san_pham": "products.csv",
-    "loi_di": "aisles.csv",
-    "phong_ban": "departments.csv",
+    "ke_hang": "aisles.csv",
+    "nganh_hang": "departments.csv",
 }
 
 
@@ -196,7 +196,7 @@ class BoNap:
 
         # 1. Doc thong tin don hang.
         orders = self._doc_csv(
-            TEN_TEP["orders"]
+            TEN_TEP["don_hang"]
         )
 
         if "eval_set" not in orders.columns:
@@ -237,7 +237,7 @@ class BoNap:
         # 3. Doc chi tiet san pham trong don prior.
         nguon_prior = NguonSanPhamTrongDon(
             self._duong_dan(
-                TEN_TEP["san_pham_trong_don"]
+                TEN_TEP["chi_tiet_don_truoc"]
             )
         )
 
@@ -251,11 +251,11 @@ class BoNap:
         )
 
         aisles = self._doc_csv(
-            TEN_TEP["loi_di"]
+            TEN_TEP["ke_hang"]
         )
 
         departments = self._doc_csv(
-            TEN_TEP["phong_ban"]
+            TEN_TEP["nganh_hang"]
         )
 
         # 5. Kiem tra khoa cua cac bang danh muc.
