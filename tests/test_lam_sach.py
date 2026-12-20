@@ -10,7 +10,6 @@ from src.instacart.lam_sach import (
     LamSach,
     ThieuCotError,
     DuLieuRongError,
-    CotToanThieuError,
 )
 
 
@@ -51,7 +50,7 @@ def bang_tho():
     bang = orders.merge(
         order_products,
         on="order_id",
-        how="inner",
+        how="left",
     )
 
     bang = bang.merge(
@@ -144,13 +143,33 @@ def test_lam_sach_thieu_cot_bat_buoc():
 
 
 def test_lam_sach_cot_toan_gia_tri_thieu():
-    """Kiem tra loi khi cot bat buoc toan gia tri thieu."""
+    """Kiem tra dong co cot toan gia tri thieu bi xoa."""
 
     df = bang_tho()
     df["order_id"] = float("nan")
 
-    with pytest.raises(CotToanThieuError):
-        lam_sach(df)
+    bang = lam_sach(df)
+
+    assert bang.empty
+
+
+def test_lam_sach_xoa_dong_con_gia_tri_thieu():
+    """Kiem tra xoa dong con gia tri thieu o bat ky cot nao."""
+
+    df = bang_tho()
+
+    vi_tri = df.index[
+        df["product_name"].notna()
+    ][0]
+
+    df.loc[
+        vi_tri,
+        "product_name",
+    ] = float("nan")
+
+    bang = lam_sach(df)
+
+    assert not bang["product_name"].isna().any()
 
 
 def test_lam_sach_loai_bo_ban_ghi_trung():
@@ -199,11 +218,16 @@ def test_lam_sach_thay_ngay_thieu_bang_0():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+        & df["days_since_prior_order"].notna()
+    ][0]
+
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "days_since_prior_order",
     ] = float("nan")
 
@@ -215,14 +239,8 @@ def test_lam_sach_thay_ngay_thieu_bang_0():
     ]
 
     assert len(dong) == 1
-
-    assert (
-        dong.iloc[0]["days_since_prior_order"] == 0
-    )
-
-    assert (
-        bang["days_since_prior_order"].notna().all()
-    )
+    assert dong.iloc[0]["days_since_prior_order"] == 0
+    assert bang["days_since_prior_order"].notna().all()
 
 
 def test_lam_sach_ep_kieu_ngay_sang_int64():
@@ -241,16 +259,20 @@ def test_lam_sach_loai_bo_ngay_khong_chuyen_duoc_sang_so():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+        & df["days_since_prior_order"].notna()
+    ][0]
 
-    # Cho phep chen chuoi vao cot so nguyen.
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
+
     df["days_since_prior_order"] = (
         df["days_since_prior_order"].astype(object)
     )
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "days_since_prior_order",
     ] = "abc"
 
@@ -269,16 +291,20 @@ def test_lam_sach_loai_bo_ngay_khong_phai_so_nguyen():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+        & df["days_since_prior_order"].notna()
+    ][0]
 
-    # Cho phep chen chuoi thap phan vao cot so nguyen.
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
+
     df["days_since_prior_order"] = (
         df["days_since_prior_order"].astype(object)
     )
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "days_since_prior_order",
     ] = "5.5"
 
@@ -314,22 +340,22 @@ def test_lam_sach_chuyen_so_thuc_nguyen_sang_so_nguyen():
 
     df = bang_tho()
 
-    # Tao cot object de giu gia tri 102.0 khi gan.
+    vi_tri = df.index[
+        df["product_id"].notna()
+    ][0]
+
     df["order_number"] = (
         df["order_number"].astype(object)
     )
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "order_number",
     ] = 102.0
 
     bang = lam_sach(df)
 
-    assert (
-        bang["order_number"].dtype == "int64"
-    )
-
+    assert bang["order_number"].dtype == "int64"
     assert 102 in bang["order_number"].values
 
 
@@ -338,16 +364,19 @@ def test_lam_sach_loai_bo_gia_tri_khong_chuyen_duoc():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+    ][0]
 
-    # Cho phep chen chuoi vao cot so nguyen.
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
+
     df["order_number"] = (
         df["order_number"].astype(object)
     )
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "order_number",
     ] = "abc"
 
@@ -366,16 +395,19 @@ def test_lam_sach_loai_bo_gia_tri_thap_phan_o_cot_so_nguyen():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+    ][0]
 
-    # Cho phep chen so thap phan vao cot so nguyen.
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
+
     df["order_number"] = (
         df["order_number"].astype(object)
     )
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "order_number",
     ] = 102.5
 
@@ -398,11 +430,15 @@ def test_lam_sach_loai_bo_gia_tri_nho_hon_mien():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+    ][0]
+
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "order_dow",
     ] = -1
 
@@ -421,11 +457,15 @@ def test_lam_sach_loai_bo_gia_tri_lon_hon_mien():
 
     df = bang_tho()
 
-    ma_don = df.iloc[0]["order_id"]
-    ma_san_pham = df.iloc[0]["product_id"]
+    vi_tri = df.index[
+        df["product_id"].notna()
+    ][0]
+
+    ma_don = df.loc[vi_tri, "order_id"]
+    ma_san_pham = df.loc[vi_tri, "product_id"]
 
     df.loc[
-        df.index[0],
+        vi_tri,
         "order_dow",
     ] = 8
 
@@ -453,15 +493,8 @@ def test_thong_ke_lam_sach_bang_da_sach():
         bang,
     )
 
-    assert set(ket_qua) == {
-        "gia_tri_thieu",
-        "ban_ghi_trung",
-        "kieu_sai",
-        "danh_muc_chuan_hoa",
-        "gia_tri_ngoai_mien",
-    }
-
-    assert set(ket_qua.values()) == {0}
+    assert len(ket_qua) == 12
+    assert all(value == 0 for value in ket_qua.values())
 
 
 def test_thong_ke_lam_sach_thieu_cot():
