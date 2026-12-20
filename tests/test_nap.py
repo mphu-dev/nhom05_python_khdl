@@ -43,35 +43,30 @@ def test_nap_du_lieu_hop_nhat_cac_nguon():
         assert cot in bang.columns
 
 
-def test_nap_du_lieu_chi_su_dung_prior():
-    """Kiem tra ket qua chi chua cac don hang prior."""
+def test_nap_du_lieu_giu_day_du_eval_set():
+    """Kiem tra giu lai cac nhom prior, train va test."""
 
     bang = nap_du_lieu(THU_MUC_MAU)
 
     assert len(bang) > 0
     assert bang["eval_set"].notna().all()
-    assert bang["eval_set"].astype(str).str.casefold().eq("prior").all()
+
+    cac_nhom = set(
+        bang["eval_set"].astype(str).str.casefold()
+    )
+
+    assert {"prior", "train", "test"}.issubset(cac_nhom)
 
 
-def test_nap_du_lieu_khong_giu_train_test():
-    """Kiem tra cac don train va test khong xuat hien trong ket qua."""
+def test_nap_du_lieu_giu_train_test():
+    """Kiem tra cac don train va test van duoc giu lai."""
 
     bang = nap_du_lieu(THU_MUC_MAU)
 
-    orders = pd.read_csv(
-        THU_MUC_MAU / "orders.csv"
-    )
+    eval_set = bang["eval_set"].astype(str).str.casefold()
 
-    ma_don_prior = set(
-        orders.loc[
-            orders["eval_set"].astype(str).str.casefold() == "prior",
-            "order_id",
-        ]
-    )
-
-    ma_don_ket_qua = set(bang["order_id"])
-
-    assert ma_don_ket_qua.issubset(ma_don_prior)
+    assert eval_set.isin(["prior", "train", "test"]).all()
+    assert eval_set.isin(["train", "test"]).any()
 
 
 def test_nap_du_lieu_giu_dong_khong_khop():
