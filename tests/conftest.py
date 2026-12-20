@@ -46,10 +46,11 @@ def bang_mau() -> pd.DataFrame:
 
 @pytest.fixture
 def dat_cau_hinh(monkeypatch):
-    """Tra ve ham dat_cau_hinh(so_luot_mua_toi_thieu): dung cau hinh thu va thay CauHinh.tu_tep."""
-    def dat(so_luot_mua_toi_thieu: int = 2) -> CauHinh:
+    """Tra ve ham dat_cau_hinh(so_luot_mua_toi_thieu, bieu_do): dung cau hinh thu va thay tu_tep."""
+    def dat(so_luot_mua_toi_thieu: int = 2, bieu_do: dict | None = None) -> CauHinh:
         du_lieu = yaml.safe_load((GOC / "cau_hinh.yaml").read_text(encoding="utf-8"))
         du_lieu["phan_tich"]["so_luot_mua_toi_thieu"] = so_luot_mua_toi_thieu
+        du_lieu["bieu_do"].update(bieu_do or {})
         cau_hinh = CauHinh(du_lieu, GOC)
         monkeypatch.setattr(CauHinh, "tu_tep", lambda duong_dan=None: cau_hinh)
         return cau_hinh
